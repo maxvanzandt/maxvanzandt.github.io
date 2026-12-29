@@ -192,3 +192,7 @@ img{max-width:100%;height:auto}
 .tl .nest li:last-child{padding-bottom:0}
 .tl .nest li::before{content:"";position:absolute;left:-1.42rem;top:.5rem;width:7px;height:7px;border-radius:50%;background:var(--paper);border:2px solid var(--ink-soft)}
 .coursework{font-family:var(--serif);font-size:.97rem;color:var(--ink-soft);margin:.5rem 0 0;max-width:62ch;line-height:1.6}
+
+/* Skip link: off-screen until keyboard focus */
+.skip{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
+.skip:focus{position:fixed;left:.75rem;top:.75rem;width:auto;height:auto;overflow:visible;z-index:200;padding:.6rem 1rem;background:var(--paper);color:var(--ink);border:2px solid var(--blue);border-radius:var(--radius);font-family:var(--sans);font-size:.95rem;text-decoration:none;box-shadow:var(--shadow-lift)}
