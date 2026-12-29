@@ -1,118 +1,152 @@
-/* ---------------------------------------------------------
-   1. Hero: two normal densities, computed from real values.
-   2. About: photo carousel.
-   --------------------------------------------------------- */
+var RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-(function heroPlot() {
-  var svg = document.getElementById('effect-plot');
-  if (!svg) return;
-
-  var BASE = 180, TOP = 34, LEFT = 20, RIGHT = 540;
-  var control = { mu: 215, sd: 62 };
-  var treat = { mu: 330, sd: 62 };
-
-  function density(x, p) {
-    var z = (x - p.mu) / p.sd;
-    return Math.exp(-0.5 * z * z);
+/* ---- scroll progress ---- */
+(function () {
+  var prog = document.getElementById('progress');
+  if (!prog) return;
+  function onScroll() {
+    var h = document.documentElement.scrollHeight - window.innerHeight;
+    prog.style.width = (h > 0 ? (window.scrollY / h) * 100 : 0) + '%';
   }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+})();
 
-  function curvePath(p, close) {
-    var d = '';
-    for (var x = LEFT; x <= RIGHT; x += 2) {
-      var y = BASE - (BASE - TOP) * density(x, p);
-      d += (d === '' ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(2);
+/* ---- typewriter name ---- */
+(function () {
+  var stage = document.getElementById('nameStage');
+  if (!stage) return;
+  var NAME = 'Maximilian Van Zandt';
+  var after = ['lede', 'sf', 'hm'];
+  function reveal() {
+    after.forEach(function (id, n) {
+      var el = document.getElementById(id);
+      if (el) setTimeout(function () { el.classList.add('on'); }, 180 * n + 120);
+    });
+  }
+  if (RM) {
+    document.getElementById('t1').textContent = 'Maximilian ';
+    document.getElementById('t2').textContent = 'Van Zandt';
+    after.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.classList.add('on');
+    });
+    return;
+  }
+  var t1 = document.getElementById('t1');
+  var t2 = document.getElementById('t2');
+  var SPLIT = NAME.indexOf('Van');
+  var car = document.createElement('i');
+  car.className = 'caret';
+  stage.appendChild(car);
+  var i = 0;
+  var tmr = setInterval(function () {
+    i++;
+    t1.textContent = NAME.slice(0, Math.min(i, SPLIT));
+    t2.textContent = i > SPLIT ? NAME.slice(SPLIT, i) : '';
+    if (i >= NAME.length) {
+      clearInterval(tmr);
+      car.classList.add('fade');
+      reveal();
     }
-    if (close) d += 'L' + RIGHT + ' ' + BASE + 'L' + LEFT + ' ' + BASE + 'Z';
+  }, 62);
+})();
+
+/* ---- hero densities ---- */
+(function () {
+  var plot = document.getElementById('plot');
+  if (!plot) return;
+  var BASE = 180, TOP = 34, L = 20, R = 540;
+  function dens(x, mu, sd) { var z = (x - mu) / sd; return Math.exp(-0.5 * z * z); }
+  function pth(mu, sd, close) {
+    var d = '';
+    for (var x = L; x <= R; x += 2) {
+      d += (d === '' ? 'M' : 'L') + x + ' ' + (BASE - (BASE - TOP) * dens(x, mu, sd)).toFixed(2);
+    }
+    if (close) d += 'L' + R + ' ' + BASE + 'L' + L + ' ' + BASE + 'Z';
     return d;
   }
-
-  function peakY(p) { return BASE - (BASE - TOP) * density(p.mu, p); }
-
+  function peak(mu, sd) { return BASE - (BASE - TOP) * dens(mu, mu, sd); }
   function set(id, attrs) {
     var el = document.getElementById(id);
     if (!el) return;
     for (var k in attrs) el.setAttribute(k, attrs[k]);
   }
+  set('c1', { d: pth(215, 62, false) });
+  set('c2', { d: pth(330, 62, false) });
+  set('f1', { d: pth(215, 62, true) });
+  set('f2', { d: pth(330, 62, true) });
+  set('m1', { x1: 215, x2: 215, y1: peak(215, 62), y2: BASE });
+  set('m2', { x1: 330, x2: 330, y1: peak(330, 62), y2: BASE });
 
-  set('curve-control', { d: curvePath(control, false) });
-  set('curve-treat', { d: curvePath(treat, false) });
-  set('curve-control-fill', { d: curvePath(control, true) });
-  set('curve-treat-fill', { d: curvePath(treat, true) });
-  set('mean-control', { x1: control.mu, y1: peakY(control), x2: control.mu, y2: BASE });
-  set('mean-treat', { x1: treat.mu, y1: peakY(treat), x2: treat.mu, y2: BASE });
-
-  var deltaLine = document.querySelector('#delta line');
-  if (deltaLine) {
-    var dy = BASE + 18;
-    deltaLine.setAttribute('x1', control.mu);
-    deltaLine.setAttribute('y1', dy);
-    deltaLine.setAttribute('x2', treat.mu);
-    deltaLine.setAttribute('y2', dy);
-  }
-
-  // One page-load reveal. Nothing else on the page moves on its own.
-  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    var t = document.getElementById('curve-treat');
-    var len = t.getTotalLength();
-    t.style.strokeDasharray = len;
-    t.style.strokeDashoffset = len;
-    t.style.transition = 'stroke-dashoffset 1100ms cubic-bezier(.22,.61,.36,1) 250ms';
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () { t.style.strokeDashoffset = '0'; });
+  var runs = 0;
+  function draw() {
+    if (RM || runs >= 3) return;
+    runs++;
+    [['c1', 0], ['c2', 240]].forEach(function (p) {
+      var el = document.getElementById(p[0]);
+      var len = el.getTotalLength();
+      el.style.transition = 'none';
+      el.style.strokeDasharray = len;
+      el.style.strokeDashoffset = len;
+      el.getBoundingClientRect();
+      el.style.transition = 'stroke-dashoffset 1100ms cubic-bezier(.22,.61,.36,1) ' + p[1] + 'ms';
+      el.style.strokeDashoffset = '0';
     });
   }
+  new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) draw(); });
+  }, { threshold: 0.5 }).observe(plot);
 })();
 
-(function carousel() {
+/* ---- drawn rules on group headings ---- */
+(function () {
+  var heads = document.querySelectorAll('.group-head');
+  if (!heads.length) return;
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); }
+    });
+  }, { threshold: 0.6 });
+  heads.forEach(function (h) { io.observe(h); });
+})();
+
+/* ---- About carousel ---- */
+(function () {
   var root = document.querySelector('[data-carousel]');
   if (!root) return;
-
-  var slides = Array.prototype.slice.call(root.querySelectorAll('.carousel-slide'));
-  var dotWrap = root.querySelector('.carousel-dots');
-  var prev = root.querySelector('.carousel-btn.prev');
-  var next = root.querySelector('.carousel-btn.next');
-  if (slides.length < 2) {
-    if (prev) prev.style.display = 'none';
-    if (next) next.style.display = 'none';
-    return;
-  }
-
-  var index = 0;
-  var dots = slides.map(function (_, i) {
+  var slides = [].slice.call(root.querySelectorAll('.slide'));
+  var dw = root.querySelector('.dots');
+  if (slides.length < 2) return;
+  var i = 0;
+  var dots = slides.map(function (_, n) {
     var b = document.createElement('button');
     b.type = 'button';
-    b.setAttribute('aria-label', 'Photo ' + (i + 1) + ' of ' + slides.length);
-    b.addEventListener('click', function () { go(i); });
-    dotWrap.appendChild(b);
+    b.setAttribute('aria-label', 'Photo ' + (n + 1) + ' of ' + slides.length);
+    b.addEventListener('click', function () { set(n); });
+    dw.appendChild(b);
     return b;
   });
-
-  function go(i) {
-    index = (i + slides.length) % slides.length;
-    slides.forEach(function (s, n) { s.classList.toggle('is-active', n === index); });
-    dots.forEach(function (d, n) { d.classList.toggle('is-active', n === index); });
-    // load the neighbour ahead of time so the next click is instant
-    var ahead = slides[(index + 1) % slides.length];
+  function set(n) {
+    i = (n + slides.length) % slides.length;
+    slides.forEach(function (s, k) { s.classList.toggle('is-active', k === i); });
+    dots.forEach(function (d, k) { d.classList.toggle('is-active', k === i); });
+    var ahead = slides[(i + 1) % slides.length];
     if (ahead && ahead.loading === 'lazy') ahead.loading = 'eager';
   }
-
-  prev.addEventListener('click', function () { go(index - 1); });
-  next.addEventListener('click', function () { go(index + 1); });
-
+  root.querySelector('.prev').addEventListener('click', function () { set(i - 1); });
+  root.querySelector('.next').addEventListener('click', function () { set(i + 1); });
   root.addEventListener('keydown', function (e) {
-    if (e.key === 'ArrowLeft') { go(index - 1); }
-    if (e.key === 'ArrowRight') { go(index + 1); }
+    if (e.key === 'ArrowLeft') set(i - 1);
+    if (e.key === 'ArrowRight') set(i + 1);
   });
-
-  var x0 = null;
-  var frame = root.querySelector('.carousel-frame');
-  frame.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
-  frame.addEventListener('touchend', function (e) {
+  var x0 = null, fr = root.querySelector('.carousel-frame');
+  fr.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+  fr.addEventListener('touchend', function (e) {
     if (x0 === null) return;
-    var dx = e.changedTouches[0].clientX - x0;
-    if (Math.abs(dx) > 45) { go(dx < 0 ? index + 1 : index - 1); }
+    var d = e.changedTouches[0].clientX - x0;
+    if (Math.abs(d) > 45) set(d < 0 ? i + 1 : i - 1);
     x0 = null;
   }, { passive: true });
-
-  go(0);
+  set(0);
 })();
